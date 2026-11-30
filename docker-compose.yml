@@ -23,7 +23,7 @@ services:
       - minio_data:/data
 
   app:
-    build: .
+    build: ./application-service
     ports:
       - "8080:8080"
     environment:
