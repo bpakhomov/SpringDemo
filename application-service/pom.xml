@@ -9,10 +9,9 @@
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>com.example</groupId>
-    <artifactId>demo</artifactId>
-    <version>1.0.0</version>
-    <name>BANK</name>
-    <description>MEGABANK</description>
+    <artifactId>application-service</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>microloan</name>
     <url/>
     <licenses>
         <license/>
@@ -229,7 +228,7 @@
                 <configuration>
                     <propertyFile>liquibase.properties</propertyFile>
 
-                    <referenceUrl>hibernate:spring:com.example.demo.entity?dialect=org.hibernate.dialect.PostgreSQLDialect</referenceUrl>
+                    <referenceUrl>hibernate:spring:com.example.application_service.entity?dialect=org.hibernate.dialect.PostgreSQLDialect</referenceUrl>
                     <diffChangeLogFile>src/main/resources/db/changelog/migrations/db.changelog-diff.${maven.build.timestamp}.postgresql.sql</diffChangeLogFile>
                 </configuration>
             </plugin>
