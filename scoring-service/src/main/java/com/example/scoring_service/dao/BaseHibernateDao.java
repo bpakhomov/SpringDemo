@@ -50,6 +50,11 @@ public abstract class BaseHibernateDao<T, I> {
         findById(identifier).ifPresent(currentSession()::remove);
     }
 
+    public T getReferenceById(I identifier) {
+        Objects.requireNonNull(identifier, IDENTIFIER_REQUIRED_MESSAGE);
+        return currentSession().getReference(entityClass, identifier);
+    }
+
     protected Session currentSession() {
         return sessionFactory.getCurrentSession();
     }

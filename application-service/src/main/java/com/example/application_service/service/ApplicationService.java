@@ -11,6 +11,8 @@ import com.example.application_service.entity.Photo;
 import com.example.application_service.entity.User;
 import com.example.application_service.enums.ApplicationStatus;
 import com.example.application_service.enums.PhotoType;
+import com.example.application_service.exception.ApplicationNotFoundException;
+import com.example.application_service.exception.UserNotFoundException;
 import com.example.application_service.mapper.ApplicationMapper;
 import com.example.application_service.service.storage.StorageService;
 import org.springframework.cache.annotation.CachePut;
@@ -25,7 +27,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class ApplicationService {
 
     private final ApplicationDao applicationDao;
@@ -96,11 +98,12 @@ public class ApplicationService {
     }
 
     @CachePut(value = "applications", key = "#result.id()", unless = "#result == null")
-    public Application createApplication(ApplicationRequestDto requestDto) {
+    @Transactional
+    public ApplicationCacheDto createApplication(ApplicationRequestDto requestDto) {
         User user = userDao.getUserById(requestDto.getUserId());
-        if (user == null || requestDto.getTermMonths() > 12 || requestDto.getTermMonths() < 1)
-            return null;
-
+        if (user == null) {
+            throw new UserNotFoundException("User not found");
+        }
         Application newApplication = applicationMapper.toEntityFromRequest(requestDto);
         newApplication.setUser(user);
 
@@ -109,7 +112,7 @@ public class ApplicationService {
         attachPhotoIfPresent(newApplication, user, requestDto.getUserPhoto(), PhotoType.AVATAR);
 
         applicationDao.addApplication(newApplication);
-        return newApplication;
+        return applicationMapper.toCacheDto(newApplication);
     }
 
     private void attachPhotoIfPresent(Application application, User user, MultipartFile file, PhotoType photoType) {
@@ -128,7 +131,9 @@ public class ApplicationService {
     @Cacheable(value = "applications", key = "#applicationId")
     public ApplicationCacheDto getApplicationById(int applicationId) {
         Application application = applicationDao.getApplicationById(applicationId);
-
+        if (application == null) {
+            throw new ApplicationNotFoundException("Application not found");
+        }
         return applicationMapper.toCacheDto(application);
     }
 

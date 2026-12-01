@@ -4,7 +4,6 @@ package com.example.application_service.dto.request;
 import com.example.application_service.enums.MaritalStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.http.MediaType;
 
 import java.util.Date;
 
@@ -23,9 +22,9 @@ public class UserRequestDto {
     @Schema(description = "Номер паспорта", example = "123456")
     public int passportNumber;
 
-    @Schema(contentMediaType = MediaType.APPLICATION_JSON_VALUE)
+    @Schema(description = "Логин пользователя", example = "ivanov")
     public String username;
-    @Schema
+    @Schema(description = "Пароль", example = "secret123")
     public String password;
 
     @Schema(description = "Адрес", example = "ул. Пушкина, д. Колотушкина")
@@ -33,7 +32,7 @@ public class UserRequestDto {
     @Schema(description = "Семейное положение", example = "MARRIED")
     public MaritalStatus maritalStatus;
 
-    @Schema(description = "Дата рождения")
+    @Schema(description = "Дата рождения", example = "1995-05-10")
     @DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss.SSSX")
     public Date birthday;
     @Schema(description = "Номер телефона", example = "79998886655")

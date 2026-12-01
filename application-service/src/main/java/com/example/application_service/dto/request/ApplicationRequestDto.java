@@ -9,10 +9,10 @@ public class ApplicationRequestDto {
     @Schema(description = "id клиента", example = "1", accessMode = Schema.AccessMode.READ_ONLY)
     private int userId;
 
-    @Schema(description = "Сумма кредита", example = "100000")
+    @Schema(description = "Сумма займа (1000 - 30000)", example = "15000")
     private int amount;
 
-    @Schema(description = "Срок погашения кредита (1 - 12)", example = "4")
+    @Schema(description = "Срок займа в днях (3 - 30)", example = "14")
     private int termMonths;
 
     @Schema

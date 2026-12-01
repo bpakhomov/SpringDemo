@@ -1,13 +1,14 @@
 package com.example.application_service.dto.request;
 
-import lombok.Getter;
-import lombok.Setter;
+import io.swagger.v3.oas.annotations.media.Schema;
 
-@Setter
-@Getter
+@Schema(description = "Запрос на аутентификацию")
 public class AuthRequestDto {
 
+    @Schema(description = "Логин пользователя", example = "ivanov")
     private String username;
+
+    @Schema(description = "Пароль", example = "secret123")
     private String password;
 
     public void setUsername(String username) {

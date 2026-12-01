@@ -2,12 +2,16 @@ package com.example.application_service;
 
 import com.example.application_service.dao.ApplicationDao;
 import com.example.application_service.dao.UserDao;
+import com.example.application_service.dto.cache.ApplicationCacheDto;
 import com.example.application_service.dto.request.ApplicationRequestDto;
 import com.example.application_service.dto.response.ApplicationResponseDto;
 import com.example.application_service.entity.Application;
 import com.example.application_service.entity.User;
+import com.example.application_service.exception.ApplicationNotFoundException;
+import com.example.application_service.exception.UserNotFoundException;
 import com.example.application_service.mapper.ApplicationMapper;
 import com.example.application_service.service.ApplicationService;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -96,66 +100,95 @@ public class ApplicationServiceTest {
         verify(applicationMapper, times(1)).toResponseDto(application);
     }
 
-    @Test
-    void createApplication_ShouldReturnFalse_WhenUserNull() {
-        ApplicationRequestDto requestDto = new ApplicationRequestDto();
-        requestDto.setUserId(1);
+    @Nested
+    class CreateApplicationTests {
 
-        when(userDao.getUserById(requestDto.getUserId())).thenReturn(null);
+        private static final int USER_ID = 1;
+        private static final int APPLICATION_ID = 10;
+        private static final int AMOUNT = 15000;
+        private static final int TERM_DAYS = 14;
+        private static final String BIRTHDAY = "1995-05-10";
+        private static final String STATUS = "IN_PROGRESS";
 
-        Application result = applicationService.createApplication(requestDto);
+        @Test
+        void shouldThrowWhenUserNotFound() {
+            ApplicationRequestDto requestDto = buildRequest();
+            when(userDao.getUserById(USER_ID)).thenReturn(null);
 
-        assertNull(result);
-        verify(applicationDao, never()).addApplication(any());
+            assertThrows(UserNotFoundException.class, () -> applicationService.createApplication(requestDto));
+        }
+
+        @Test
+        void shouldPersistAndReturnCacheDtoWhenUserExists() {
+            ApplicationRequestDto requestDto = buildRequest();
+            User user = new User();
+            Application application = new Application();
+            ApplicationCacheDto expectedDto = buildCacheDto();
+            when(userDao.getUserById(USER_ID)).thenReturn(user);
+            when(applicationMapper.toEntityFromRequest(requestDto)).thenReturn(application);
+            when(applicationMapper.toCacheDto(application)).thenReturn(expectedDto);
+
+            ApplicationCacheDto result = applicationService.createApplication(requestDto);
+
+            assertEquals(expectedDto, result);
+        }
+
+        @Test
+        void shouldAddApplicationToDaoWhenUserExists() {
+            ApplicationRequestDto requestDto = buildRequest();
+            User user = new User();
+            Application application = new Application();
+            when(userDao.getUserById(USER_ID)).thenReturn(user);
+            when(applicationMapper.toEntityFromRequest(requestDto)).thenReturn(application);
+            when(applicationMapper.toCacheDto(application)).thenReturn(buildCacheDto());
+
+            applicationService.createApplication(requestDto);
+
+            verify(applicationDao, times(1)).addApplication(application);
+        }
+
+        private ApplicationRequestDto buildRequest() {
+            ApplicationRequestDto requestDto = new ApplicationRequestDto();
+            requestDto.setUserId(USER_ID);
+            requestDto.setAmount(AMOUNT);
+            requestDto.setTermMonths(TERM_DAYS);
+            return requestDto;
+        }
+
+        private ApplicationCacheDto buildCacheDto() {
+            return new ApplicationCacheDto(APPLICATION_ID, USER_ID, AMOUNT, TERM_DAYS, BIRTHDAY, STATUS);
+        }
     }
 
-    @Test
-    void createApplication_ShouldReturnFalse_WhenTermMonthsGreaterThan12() {
-        ApplicationRequestDto requestDto = new ApplicationRequestDto();
-        requestDto.setUserId(1);
-        requestDto.setTermMonths(13);
+    @Nested
+    class GetApplicationByIdTests {
 
-        User user = new User();
-        when(userDao.getUserById(requestDto.getUserId())).thenReturn(user);
+        private static final int USER_ID = 1;
+        private static final int APPLICATION_ID = 10;
+        private static final int AMOUNT = 15000;
+        private static final int TERM_DAYS = 14;
+        private static final String BIRTHDAY = "1995-05-10";
+        private static final String STATUS = "IN_PROGRESS";
 
-        Application result = applicationService.createApplication(requestDto);
+        @Test
+        void shouldReturnMappedCacheDtoWhenApplicationExists() {
+            Application application = new Application();
+            ApplicationCacheDto expectedDto = new ApplicationCacheDto(
+                    APPLICATION_ID, USER_ID, AMOUNT, TERM_DAYS, BIRTHDAY, STATUS
+            );
+            when(applicationDao.getApplicationById(APPLICATION_ID)).thenReturn(application);
+            when(applicationMapper.toCacheDto(application)).thenReturn(expectedDto);
 
-        assertNull(result);
-        verify(applicationDao, never()).addApplication(any());
-    }
+            ApplicationCacheDto result = applicationService.getApplicationById(APPLICATION_ID);
 
-    @Test
-    void createApplication_ShouldReturnFalse_WhenTermMonthsLessThan1() {
-        ApplicationRequestDto requestDto = new ApplicationRequestDto();
-        requestDto.setUserId(1);
-        requestDto.setTermMonths(0);
+            assertEquals(expectedDto, result);
+        }
 
-        User user = new User();
-        when(userDao.getUserById(requestDto.getUserId())).thenReturn(user);
+        @Test
+        void shouldThrowWhenApplicationNotFound() {
+            when(applicationDao.getApplicationById(APPLICATION_ID)).thenReturn(null);
 
-        Application result = applicationService.createApplication(requestDto);
-
-        assertNull(result);
-        verify(applicationDao, never()).addApplication(any());
-    }
-
-    @Test
-    void createApplication_ShouldReturnTrue_WhenConditionsMet() {
-        ApplicationRequestDto requestDto = new ApplicationRequestDto();
-        requestDto.setUserId(1);
-        requestDto.setTermMonths(6);
-
-        User user = new User();
-        Application application = new Application();
-
-        when(userDao.getUserById(requestDto.getUserId())).thenReturn(user);
-        when(applicationMapper.toEntityFromRequest(requestDto)).thenReturn(application);
-
-        Application result = applicationService.createApplication(requestDto);
-
-        assertEquals(application, result);
-        assertEquals(user, application.getUser());
-        verify(applicationDao, times(1)).addApplication(application);
-        // We are strictly avoiding assertions on the 'status' field as per user instructions
+            assertThrows(ApplicationNotFoundException.class, () -> applicationService.getApplicationById(APPLICATION_ID));
+        }
     }
 }

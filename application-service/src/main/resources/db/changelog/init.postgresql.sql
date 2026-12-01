@@ -12,14 +12,14 @@ CREATE TABLE users (
     passport_series INT NOT NULL,
     passport_number INT NOT NULL,
     address VARCHAR(255) NOT NULL,
-    marital_status VARCHAR(50) NOT NULL,
+    marital_status VARCHAR(255) NOT NULL,
     phone_number VARCHAR(255) NOT NULL
 );
 
 -- changeset init:create-roles-table
 CREATE TABLE roles (
     id SERIAL PRIMARY KEY,
-    role VARCHAR(50) NOT NULL
+    role VARCHAR(255) NOT NULL UNIQUE
 );
 
 -- changeset init:create-user_roles-table
@@ -27,7 +27,7 @@ CREATE TABLE user_roles (
     user_id INT NOT NULL,
     role_id INT NOT NULL,
     PRIMARY KEY (user_id, role_id),
-    CONSTRAINT fk_user_roles_user FOREIGN KEY (user_id) REFERENCES users (id) ,
+    CONSTRAINT fk_user_roles_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
     CONSTRAINT fk_user_roles_role FOREIGN KEY (role_id) REFERENCES roles (id)
 );
 
@@ -35,29 +35,39 @@ CREATE TABLE user_roles (
 CREATE TABLE applications (
     id SERIAL PRIMARY KEY,
     user_id INT NOT NULL,
-    status VARCHAR(50) NOT NULL,
+    status VARCHAR(255) NOT NULL,
     amount INT NOT NULL,
-    term_months integer check (term_months >= 1 and term_months <= 12) NOT NULL,
+    term_days INT NOT NULL,
     CONSTRAINT fk_applications_user FOREIGN KEY (user_id) REFERENCES users (id)
 );
 
--- changeset init:create-agreements-table
-CREATE TABLE agreements (
+-- changeset init:create-decisions-table
+CREATE TABLE decisions (
     id SERIAL PRIMARY KEY,
-    application_id INT NOT NULL UNIQUE,
-    status VARCHAR(50) NOT NULL,
-    CONSTRAINT fk_agreements_application FOREIGN KEY (application_id) REFERENCES applications (id)
+    application_id INT NOT NULL,
+    status VARCHAR(255) NOT NULL,
+    reason VARCHAR(255),
+    decided_at TIMESTAMP NOT NULL,
+    CONSTRAINT fk_decisions_application FOREIGN KEY (application_id) REFERENCES applications (id) ON DELETE CASCADE
 );
 
 -- changeset init:create-photos-table
 CREATE TABLE photos (
     id SERIAL PRIMARY KEY,
     path VARCHAR(255),
-    type VARCHAR(50),
+    type VARCHAR(255),
+    storage VARCHAR(255),
     user_id INT,
     application_id INT,
     CONSTRAINT fk_photos_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
-    CONSTRAINT fk_photos_application FOREIGN KEY (application_id) REFERENCES applications (id)
+    CONSTRAINT fk_photos_application FOREIGN KEY (application_id) REFERENCES applications (id) ON DELETE CASCADE
+);
+
+-- changeset init:create-files-table
+CREATE TABLE files (
+    id BIGSERIAL PRIMARY KEY,
+    filename VARCHAR(255),
+    photo BYTEA
 );
 
 -- changeset init:create-employment_periods-table
@@ -67,7 +77,7 @@ CREATE TABLE employment_periods (
     since TIMESTAMP,
     up_to TIMESTAMP,
     company_title VARCHAR(255),
-    CONSTRAINT fk_employment_user FOREIGN KEY (user_id) REFERENCES users (id)
+    CONSTRAINT fk_employment_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 -- changeset init:insert-default-roles
