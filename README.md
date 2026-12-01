@@ -1,94 +1,112 @@
-# Demo Bank System
+# Microloan Processing System
 
-REST API сервис для обработки заявок на кредит и работы с кредитными договорами.
+Двухсервисная система приёма и скоринга микрозаймов на базе Spring Boot, Hibernate, PostgreSQL, Redis, MinIO и Camunda BPM 7.
 
-## Описание проекта
+## Архитектура
 
-Приложение представляет собой банковскую систему, которая позволяет:
-* Управлять пользователями (создание, поиск по различным критериям: ФИО, телефон, паспорт, а также прикрепление фото).
-* Создавать и обрабатывать заявки на кредит (указание суммы и срока, получение списка заявок пользователя).
-* Работать с кредитными договорами (создание договора на основе одобренной заявки, подписание договора).
-* Управлять доступом с помощью ролевой модели (USER, ADMIN) и JWT-авторизации.
+Проект состоит из двух сервисов, работающих с общей БД `bankdb` и общим кэшем Redis:
 
-Проект использует современную архитектуру на базе Spring Boot, реляционной базы данных PostgreSQL с доступом через Hibernate, S3-совместимого хранилища MinIO для файлов и Redis для кэширования.
+1. **`application-service` (`:8080`)** — точка входа для клиентов:
+   * регистрация и управление пользователями, выдача JWT-токенов;
+   * приём заявок на заём (`status = IN_PROGRESS`), прикрепление документов (MinIO / БД / локально);
+   * запись заявки в общий Redis-кэш (`applications`) и запуск процесса скоринга в Camunda по REST API;
+   * схема БД накатывается через Liquibase ([init.postgresql.sql](application-service/src/main/resources/db/changelog/init.postgresql.sql)).
+2. **`scoring-service` (`:8081`)** — движок принятия решений со встроенной Camunda 7 (`camunda-bpm-spring-boot-starter-rest`):
+   * чтение заявки из Redis-кэша (при промахе — из PostgreSQL с прогревом кэша);
+   * проверка правил скоринга: сумма `1000..30000`, срок `3..30` дней, возраст клиента `18..60` лет;
+   * сохранение факта решения в таблицу `decisions` (`ACCEPTED` / `DECLINED` с причиной), обновление статуса заявки в `applications` и сброс устаревшего ключа в Redis;
+   * периодический процесс `stuck-applications` (`R/PT10M` + Call Activity → `application-scoring`) — делегат выборки зависших заявок (`FindStuckApplicationsDelegate`) находится в разработке.
 
 ## Стек технологий
 
-* **Java 17**
-* **Spring Boot 3** (включая Web, Data JPA, Security)
-* **Spring Security + OAuth2 (JWT)** (аутентификация и авторизация)
-* **PostgreSQL** (основное хранилище данных)
-* **Hibernate** (ORM для работы с базой данных)
-* **Liquibase** (управление миграциями схемы БД)
-* **Redis** (кэширование данных)
-* **MinIO** (S3-совместимое хранилище для фотографий и файлов)
-* **MapStruct** (генерация мапперов между Entity и DTO)
-* **Lombok** (сокращение шаблонного кода)
-* **Springdoc OpenAPI (Swagger)** (документирование API)
-* **Docker / Docker Compose** (контейнеризация инфраструктурных зависимостей)
-* **Maven** (сборка проекта и управление зависимостями)
+* **Java 17**, **Maven**
+* **Spring Boot 4.0.6** (`application-service`) и **Spring Boot 3.4.4** (`scoring-service`)
+* **Camunda Platform 7.23.0** (Embedded Process Engine + REST API)
+* **PostgreSQL** + **Hibernate** (`SessionFactory`, без Spring Data JPA)
+* **Liquibase 5** (инициализация схемы БД в `application-service`)
+* **Redis** (общий read-through кэш заявок без `@class`)
+* **MinIO** (S3-хранилище документов)
+* **Spring Security + OAuth2 Resource Server (JWT)**
+* **MapStruct**, **Lombok**, **Springdoc OpenAPI 3.0.3**
+* **Docker / Docker Compose**, **JUnit 5 + Mockito**
 
 ## Предварительные требования
 
-Перед запуском проекта убедитесь, что в вашей системе установлены:
-* JDK 17
-* Maven 3.6+
-* PostgreSQL 12+ (или Docker для запуска в контейнере)
-* Docker и Docker Compose (для запуска Redis и MinIO)
+* JDK 17 и Maven 3.8+ (или Docker)
+* PostgreSQL (по умолчанию ожидается на `127.0.0.1:5432`, база `bankdb`, пользователь `bank_user`, пароль `1234`)
+* Docker и Docker Compose
 
-## Настройка и запуск инфраструктуры
+## Подготовка PostgreSQL
 
-Для корректной работы приложения необходимо запустить сопутствующие сервисы (Redis и MinIO) и настроить базу данных PostgreSQL.
+Создайте чистую базу `bankdb` и пользователя `bank_user` (на PostgreSQL 15+ выдайте права на схему `public`):
 
-1. **Запуск Redis и MinIO через Docker Compose:**
-   В корне проекта находится файл `docker-compose.yml`. Для запуска сервисов выполните команду:
+```sql
+CREATE USER bank_user WITH PASSWORD '1234';
+CREATE DATABASE bankdb OWNER bank_user;
+\c bankdb
+CREATE SCHEMA IF NOT EXISTS public AUTHORIZATION bank_user;
+GRANT ALL ON SCHEMA public TO bank_user;
+ALTER USER bank_user SET search_path TO public;
+```
+
+> При запуске сервисов в Docker хостовый PostgreSQL должен принимать подключения из Docker-сети (`host.docker.internal:5432`).
+
+## Запуск
+
+### Вариант 1: всё через Docker Compose
+
+В корне проекта описаны сервисы `redis` (`6379`), `minio` (`9000`/`9001`), `app` (`8080`) и `scoring` (`8081`):
+
+```bash
+docker compose up --build
+```
+
+При первом запуске на пустой БД `app` накатит схему через Liquibase, а `scoring` автоматически создаст таблицы Camunda (`ACT_*`).
+
+### Вариант 2: инфраструктура в Docker, сервисы локально
+
+1. Поднимите Redis и MinIO:
    ```bash
-   docker-compose up -d
+   docker compose up -d redis minio
    ```
-   *MinIO будет доступен по портам 9000 (API) и 9001 (Web UI). Redis — по порту 6379.*
+2. Первым запустите `application-service` (создаст таблицы БД):
+   ```bash
+   cd application-service
+   mvn spring-boot:run
+   ```
+3. Вторым запустите `scoring-service`:
+   ```bash
+   cd scoring-service
+   mvn spring-boot:run
+   ```
 
-2. **Настройка базы данных PostgreSQL:**
-   Вам необходимо создать пустую базу данных в вашем PostgreSQL сервере (например, с именем `bankdb`) и пользователя с правами доступа к ней.
-
-   *Структура таблиц и базовые данные (роли) создаются автоматически при запуске приложения с помощью Liquibase (миграции лежат в `src/main/resources/db/changelog`).*
-
-   Параметры подключения к базе данных настраиваются в файле `src/main/resources/database.properties` или через переменные окружения, передаваемые приложению.
-
-## Запуск приложения
-
-Для запуска приложения локально используйте Maven:
+При необходимости схему Liquibase можно прогнать вручную из `application-service`:
 
 ```bash
-./mvnw spring-boot:run
+mvn process-resources liquibase:update
 ```
-или если у вас установлен Maven глобально:
+
+## API и инструменты проверки
+
+* **Swagger UI (`application-service`):** [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)
+* **MinIO Console:** [http://localhost:9001](http://localhost:9001) (`minioadmin` / `minioadmin`)
+* **Camunda REST API (`scoring-service`):** `http://localhost:8081/engine-rest`
+  * список задеплоенных процессов: `GET /engine-rest/process-definition`
+  * история переменных: `GET /engine-rest/history/variable-instance`
+
+### Основные эндпоинты `application-service`
+
+* `POST /api/users` — создание пользователя (JSON, открытый эндпоинт).
+* `POST /api/auth/token` — получение JWT-токена по `username` и `password` (открытый эндпоинт).
+* `POST /api/applications` — создание заявки на заём (`multipart/form-data`, требует `Authorization: Bearer <token>`, запускает скоринг в `scoring-service`).
+* `GET /api/applications/findByUser`, `GET /api/applications`, `GET /api/applications/accepted` — просмотр заявок и их итоговых статусов (`IN_PROGRESS`, `ACCEPTED`, `DECLINED`).
+* `GET /api/photos/findById/{photoId}` — скачивание прикреплённых фотографий.
+
+## Тесты
+
+Юнит-тесты (без контекст-тестов, требующих запущенный PostgreSQL):
+
 ```bash
-mvn spring-boot:run
+cd scoring-service && mvn test -Dtest='!*ApplicationTests'
+cd application-service && mvn test -Dtest='!*DemoApplicationTests'
 ```
-
-Приложение по умолчанию запустится на порту `8080`.
-
-## Аутентификация и безопасность
-
-API защищено с помощью Spring Security. Для доступа к большинству эндпоинтов (кроме создания пользователя и документации) требуется наличие JWT токена.
-
-1. Токен можно получить через эндпоинт авторизации (например, `/api/auth/token`), передав логин и пароль.
-2. Полученный токен необходимо передавать в заголовке `Authorization` в формате `Bearer <token>`.
-3. Некоторые эндпоинты (например, управление всеми договорами `/api/agreement/**`) требуют прав Администратора (`ROLE_ADMIN`).
-
-## Документация API (Swagger UI)
-
-Приложение включает встроенную документацию API, сгенерированную с помощью Springdoc OpenAPI.
-После успешного запуска приложения, интерфейс Swagger UI доступен в браузере по следующему адресу:
-
-**[http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui.html)**
-
-Здесь вы можете посмотреть описание всех доступных эндпоинтов для всех контроллеров, а также протестировать их прямо из браузера (включая авторизацию по токену).
-
-### Основные разделы API
-
-* **Аутентификация (`/api/auth`)**: получение JWT токенов.
-* **Пользователи (`/api/users`)**: получение списка, поиск по фильтрам, создание нового пользователя (открытый эндпоинт).
-* **Фотографии (`/api/photos`)**: загрузка и получение фотографий пользователя/заявки через MinIO.
-* **Заявки (`/api/applications`)**: получение всех или одобренных заявок, поиск заявок пользователя, создание новой заявки.
-* **Договоры (`/api/agreement`)**: получение, создание, подписание договоров и поиск по пользователю/заявке.

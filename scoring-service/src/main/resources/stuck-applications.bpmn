@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_1y8osec" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.51.1" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:process id="stuck-applications" isExecutable="true" camunda:historyTimeToLive="P30D">
+    <bpmn:startEvent id="StartEvent_1">
+      <bpmn:outgoing>Flow_0ymf1p9</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerEventDefinition_0wa5tyy">
+        <bpmn:timeCycle xsi:type="bpmn:tFormalExpression">R/PT10M</bpmn:timeCycle>
+      </bpmn:timerEventDefinition>
+    </bpmn:startEvent>
+    <bpmn:sequenceFlow id="Flow_0ymf1p9" sourceRef="StartEvent_1" targetRef="Activity_0deaoiz" />
+    <bpmn:serviceTask id="Activity_0deaoiz" name="find stuck applications" camunda:delegateExpression="${findStuckApplicationsDelegate}">
+      <bpmn:incoming>Flow_0ymf1p9</bpmn:incoming>
+      <bpmn:outgoing>Flow_0cfjct4</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:exclusiveGateway id="Gateway_0dotrp9" name="Is empty">
+      <bpmn:incoming>Flow_0cfjct4</bpmn:incoming>
+      <bpmn:outgoing>Flow_1b4p8b8</bpmn:outgoing>
+      <bpmn:outgoing>Flow_030p6qn</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_0cfjct4" sourceRef="Activity_0deaoiz" targetRef="Gateway_0dotrp9" />
+    <bpmn:endEvent id="Event_1ouj5p7">
+      <bpmn:incoming>Flow_1b4p8b8</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1b4p8b8" name="Yes" sourceRef="Gateway_0dotrp9" targetRef="Event_1ouj5p7">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${empty applicationIds}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_030p6qn" name="No" sourceRef="Gateway_0dotrp9" targetRef="Activity_1tze3gx" />
+    <bpmn:callActivity id="Activity_1tze3gx" name="Scoring applications" calledElement="application-scoring">
+      <bpmn:extensionElements>
+        <camunda:in source="applicationId" target="applicationId" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_030p6qn</bpmn:incoming>
+      <bpmn:outgoing>Flow_1vj85it</bpmn:outgoing>
+      <bpmn:multiInstanceLoopCharacteristics camunda:collection="applicationIds" camunda:elementVariable="applicationId" />
+    </bpmn:callActivity>
+    <bpmn:endEvent id="Event_1bubs2f">
+      <bpmn:incoming>Flow_1vj85it</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1vj85it" sourceRef="Activity_1tze3gx" targetRef="Event_1bubs2f" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="stuck-applications">
+      <bpmndi:BPMNShape id="Event_15ggp9r_di" bpmnElement="StartEvent_1" color:background-color="" color:border-color="">
+        <dc:Bounds x="182" y="162" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_0yeoyy6_di" bpmnElement="Activity_0deaoiz" color:background-color="" color:border-color="">
+        <dc:Bounds x="270" y="140" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_0dotrp9_di" bpmnElement="Gateway_0dotrp9" isMarkerVisible="true" color:background-color="" color:border-color="">
+        <dc:Bounds x="425" y="155" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="429" y="125" width="42" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_1ps5arw_di" bpmnElement="Activity_1tze3gx" color:background-color="" color:border-color="">
+        <dc:Bounds x="400" y="280" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_1bubs2f_di" bpmnElement="Event_1bubs2f" color:background-color="" color:border-color="">
+        <dc:Bounds x="552" y="302" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_1ouj5p7_di" bpmnElement="Event_1ouj5p7" color:background-color="" color:border-color="">
+        <dc:Bounds x="562" y="162" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_0ymf1p9_di" bpmnElement="Flow_0ymf1p9" color:border-color="">
+        <di:waypoint x="218" y="180" />
+        <di:waypoint x="270" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0cfjct4_di" bpmnElement="Flow_0cfjct4" color:border-color="">
+        <di:waypoint x="370" y="180" />
+        <di:waypoint x="425" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1b4p8b8_di" bpmnElement="Flow_1b4p8b8" color:border-color="">
+        <di:waypoint x="475" y="180" />
+        <di:waypoint x="562" y="180" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="510" y="162" width="18" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_030p6qn_di" bpmnElement="Flow_030p6qn" color:border-color="">
+        <di:waypoint x="450" y="205" />
+        <di:waypoint x="450" y="280" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="458" y="239.5" width="15" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1vj85it_di" bpmnElement="Flow_1vj85it" color:border-color="">
+        <di:waypoint x="500" y="320" />
+        <di:waypoint x="552" y="320" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

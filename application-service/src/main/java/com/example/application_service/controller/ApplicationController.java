@@ -1,11 +1,13 @@
 package com.example.application_service.controller;
 
+import com.example.application_service.dto.cache.ApplicationCacheDto;
 import com.example.application_service.dto.request.ApplicationRequestDto;
 import com.example.application_service.dto.response.ApplicationResponseDto;
 import com.example.application_service.dto.response.ListResponseDto;
 import com.example.application_service.entity.Application;
 import com.example.application_service.service.ApplicationService;
 import com.example.application_service.service.security.AuthService;
+import com.example.application_service.service.workflow.WorkflowClient;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,11 +22,13 @@ import org.springframework.web.bind.annotation.*;
 public class ApplicationController {
 
     private final ApplicationService applicationService;
+    private final WorkflowClient workflowClient;
     private final AuthService authService;
 
     @Autowired
-    public ApplicationController(ApplicationService applicationService, AuthService authService) {
+    public ApplicationController(ApplicationService applicationService, WorkflowClient workflowClient, AuthService authService) {
         this.applicationService = applicationService;
+        this.workflowClient = workflowClient;
         this.authService = authService;
     }
 
@@ -66,15 +70,8 @@ public class ApplicationController {
     ) {
         requestDto.setUserId(authService.getCurrentUser().getId());
 
-        Application newApplication = applicationService.createApplication(requestDto);
-
-        if (newApplication == null) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).build();
-        }
-
-
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(newApplication.getId());
+        ApplicationCacheDto newApplication = applicationService.createApplication(requestDto);
+        workflowClient.startDecisionProcess(newApplication.id());
+        return ResponseEntity.status(HttpStatus.CREATED).body(newApplication.id());
     }
-
 }

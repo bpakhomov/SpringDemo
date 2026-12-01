@@ -9,9 +9,7 @@ import org.mapstruct.Mapping;
 public interface ApplicationMapper {
 
     @Mapping(target = "userId", source = "user.id")
-    @Mapping(target = "termDays", source = "termMonths")
-    @Mapping(target = "birthday", source = "user.birthday", dateFormat =
-            "yyyy-MM-dd")
+    @Mapping(target = "birthday", source = "user.birthday", dateFormat = "yyyy-MM-dd")
     ApplicationCacheDto toCacheDto(Application application);
 
 }
