@@ -17,7 +17,7 @@ public class Role {
     @Enumerated(EnumType.STRING)
     private Roles role;
 
-    @ManyToMany(mappedBy = "roles") // Имя поля в классе User
+    @ManyToMany(mappedBy = "roles")
     private List<User> users;
 
     public Role(Roles role) {

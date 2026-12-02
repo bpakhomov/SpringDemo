@@ -31,7 +31,7 @@ public class Decision {
     private int id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "application_id", nullable = false)
+    @JoinColumn(name = "application_id", nullable = false, unique = true)
     private Application application;
 
     @Enumerated(EnumType.STRING)

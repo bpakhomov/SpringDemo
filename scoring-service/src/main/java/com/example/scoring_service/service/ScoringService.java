@@ -1,7 +1,10 @@
 package com.example.scoring_service.service;
 
+import com.example.scoring_service.dto.ApplicationScoringData;
 import com.example.scoring_service.dto.cache.ApplicationCacheDto;
+import com.example.scoring_service.enums.ApplicationStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.Period;
@@ -9,54 +12,29 @@ import java.time.Period;
 @Service
 public class ScoringService {
 
-    private static final int MIN_AMOUNT = 1000;
-    private static final int MAX_AMOUNT = 30000;
-    private static final int MIN_TERM_DAYS = 3;
-    private static final int MAX_TERM_DAYS = 30;
-    private static final int MIN_APPLICANT_AGE = 18;
-    private static final int MAX_APPLICANT_AGE = 60;
-    private static final String INVALID_AMOUNT_REASON = "Incorrect amount";
-    private static final String INVALID_TERM_REASON = "Incorrect term";
-    private static final String INVALID_AGE_REASON = "Unsuitable age";
-    private static final String APPROVED_REASON = "";
-
     private final ApplicationService applicationService;
+    private final DecisionService decisionService;
 
-    public ScoringService(ApplicationService applicationService) {
+    public ScoringService(ApplicationService applicationService, DecisionService decisionService) {
         this.applicationService = applicationService;
+        this.decisionService = decisionService;
     }
 
-    public ScoringResult scoreApplication(int applicationId) {
+    @Transactional(readOnly = true)
+    public ApplicationScoringData loadScoringData(int applicationId) {
         ApplicationCacheDto application = applicationService.getApplicationById(applicationId);
-        return evaluateApplication(application);
+        boolean alreadyDecided = hasExistingDecision(applicationId, application.status());
+        int applicantAge = calculateApplicantAge(application.birthday());
+        return new ApplicationScoringData(application.amount(), application.termDays(), applicantAge, alreadyDecided);
     }
 
-    private ScoringResult evaluateApplication(ApplicationCacheDto application) {
-        if (!isAmountValid(application.amount())) {
-            return new ScoringResult(false, INVALID_AMOUNT_REASON);
-        }
-        if (!isTermValid(application.termDays())) {
-            return new ScoringResult(false, INVALID_TERM_REASON);
-        }
-        if (!isApplicantAgeValid(application.birthday())) {
-            return new ScoringResult(false, INVALID_AGE_REASON);
-        }
-        return new ScoringResult(true, APPROVED_REASON);
+    private boolean hasExistingDecision(int applicationId, String status) {
+        return !ApplicationStatus.IN_PROGRESS.name().equals(status)
+                || decisionService.hasDecisionForApplication(applicationId);
     }
 
-    private boolean isAmountValid(int amount) {
-        return amount >= MIN_AMOUNT && amount <= MAX_AMOUNT;
-    }
-
-    private boolean isTermValid(int termDays) {
-        return termDays >= MIN_TERM_DAYS && termDays <= MAX_TERM_DAYS;
-    }
-
-    private boolean isApplicantAgeValid(String birthdayIso) {
+    private int calculateApplicantAge(String birthdayIso) {
         LocalDate birthday = LocalDate.parse(birthdayIso);
-        int applicantAge = Period.between(birthday, LocalDate.now()).getYears();
-        return applicantAge >= MIN_APPLICANT_AGE && applicantAge <= MAX_APPLICANT_AGE;
+        return Period.between(birthday, LocalDate.now()).getYears();
     }
-
-    public record ScoringResult(boolean approved, String reason) {}
 }

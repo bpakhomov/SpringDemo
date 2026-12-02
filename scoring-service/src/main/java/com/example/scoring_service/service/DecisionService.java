@@ -1,6 +1,7 @@
 package com.example.scoring_service.service;
 
 import com.example.scoring_service.dao.DecisionDao;
+import com.example.scoring_service.dto.ScoringDecision;
 import com.example.scoring_service.entity.Application;
 import com.example.scoring_service.entity.Decision;
 import com.example.scoring_service.enums.ApplicationStatus;
@@ -9,9 +10,16 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
 @Service("ScoringDecisionService")
 public class DecisionService {
+
+    private static final Map<DecisionStatus, ApplicationStatus> APPLICATION_STATUS_BY_DECISION = Map.of(
+            DecisionStatus.ACCEPTED, ApplicationStatus.ACCEPTED,
+            DecisionStatus.DECLINED, ApplicationStatus.DECLINED
+    );
+
     private final DecisionDao decisionDao;
     private final ApplicationService applicationService;
 
@@ -20,20 +28,30 @@ public class DecisionService {
         this.applicationService = applicationService;
     }
 
+    @Transactional(readOnly = true)
+    public boolean hasDecisionForApplication(int applicationId) {
+        return decisionDao.existsByApplicationId(applicationId);
+    }
+
     @Transactional
-    public void saveDecision(int applicationId, ScoringService.ScoringResult scoringResult) {
-        Decision decision = new Decision();
-        Application applicationRef = applicationService.getApplicationReference(applicationId);
-
-        decision.setApplication(applicationRef);
-        decision.setDecidedAt(LocalDateTime.now());
-        decision.setReason(scoringResult.reason());
-        decision.setStatus(scoringResult.approved() ? DecisionStatus.ACCEPTED : DecisionStatus.DECLINED);
-
-        decisionDao.save(decision);
+    public void saveDecision(ScoringDecision scoringDecision) {
+        Application lockedApplication = applicationService.lockApplicationById(scoringDecision.applicationId());
+        if (decisionDao.existsByApplicationId(scoringDecision.applicationId())) {
+            return;
+        }
+        decisionDao.save(buildDecision(lockedApplication, scoringDecision));
         applicationService.updateApplicationStatus(
-                applicationId,
-                scoringResult.approved() ? ApplicationStatus.ACCEPTED : ApplicationStatus.DECLINED
+                scoringDecision.applicationId(),
+                APPLICATION_STATUS_BY_DECISION.get(scoringDecision.status())
         );
+    }
+
+    private Decision buildDecision(Application application, ScoringDecision scoringDecision) {
+        Decision decision = new Decision();
+        decision.setApplication(application);
+        decision.setDecidedAt(LocalDateTime.now());
+        decision.setReason(scoringDecision.reason());
+        decision.setStatus(scoringDecision.status());
+        return decision;
     }
 }

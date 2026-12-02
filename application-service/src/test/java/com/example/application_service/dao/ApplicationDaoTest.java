@@ -25,6 +25,8 @@ import static org.mockito.Mockito.when;
 class ApplicationDaoTest {
 
     private static final int APPLICATION_ID = 1;
+    private static final int PAGE_LIMIT = 20;
+    private static final int PAGE_OFFSET = 5;
     private static final String SELECT_ALL_QUERY = "from Application";
 
     @Mock
@@ -130,6 +132,23 @@ class ApplicationDaoTest {
             applicationDao.deleteById(APPLICATION_ID);
 
             verify(session, never()).remove(any());
+        }
+    }
+
+    @Nested
+    class GetAllApplicationsTests {
+
+        @Test
+        void shouldReturnApplicationsOrderedByIdWithPagination() {
+            Application application = new Application();
+            when(session.createQuery("from Application order by id asc", Application.class)).thenReturn(query);
+            when(query.setFirstResult(PAGE_OFFSET)).thenReturn(query);
+            when(query.setMaxResults(PAGE_LIMIT)).thenReturn(query);
+            when(query.getResultList()).thenReturn(List.of(application));
+
+            List<Application> actualApplications = applicationDao.getAllApplications(PAGE_LIMIT, PAGE_OFFSET);
+
+            assertEquals(List.of(application), actualApplications);
         }
     }
 }

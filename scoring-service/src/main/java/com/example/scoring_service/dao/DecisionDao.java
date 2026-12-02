@@ -10,4 +10,13 @@ public class DecisionDao extends BaseHibernateDao<Decision, Integer> {
     public DecisionDao(SessionFactory sessionFactory) {
         super(sessionFactory, Decision.class);
     }
+
+    public boolean existsByApplicationId(int applicationId) {
+        Integer found = currentSession()
+                .createQuery("select 1 from Decision d where d.application.id = :applicationId", Integer.class)
+                .setParameter("applicationId", applicationId)
+                .setMaxResults(1)
+                .uniqueResult();
+        return found != null;
+    }
 }

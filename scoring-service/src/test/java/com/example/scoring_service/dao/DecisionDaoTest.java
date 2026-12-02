@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
@@ -25,7 +26,11 @@ import static org.mockito.Mockito.when;
 class DecisionDaoTest {
 
     private static final int DECISION_ID = 1;
+    private static final int APPLICATION_ID = 10;
+    private static final int EXISTING_MARKER = 1;
     private static final String SELECT_ALL_QUERY = "from Decision";
+    private static final String EXISTS_BY_APPLICATION_ID_QUERY =
+            "select 1 from Decision d where d.application.id = :applicationId";
 
     @Mock
     private SessionFactory sessionFactory;
@@ -35,6 +40,9 @@ class DecisionDaoTest {
 
     @Mock
     private Query<Decision> query;
+
+    @Mock
+    private Query<Integer> integerQuery;
 
     private DecisionDao decisionDao;
 
@@ -130,6 +138,34 @@ class DecisionDaoTest {
             decisionDao.deleteById(DECISION_ID);
 
             verify(session, never()).remove(any());
+        }
+    }
+
+    @Nested
+    class ExistsByApplicationIdTests {
+
+        @Test
+        void shouldReturnTrueWhenDecisionExists() {
+            when(session.createQuery(EXISTS_BY_APPLICATION_ID_QUERY, Integer.class)).thenReturn(integerQuery);
+            when(integerQuery.setParameter("applicationId", APPLICATION_ID)).thenReturn(integerQuery);
+            when(integerQuery.setMaxResults(1)).thenReturn(integerQuery);
+            when(integerQuery.uniqueResult()).thenReturn(EXISTING_MARKER);
+
+            boolean actualResult = decisionDao.existsByApplicationId(APPLICATION_ID);
+
+            assertTrue(actualResult);
+        }
+
+        @Test
+        void shouldReturnFalseWhenDecisionDoesNotExist() {
+            when(session.createQuery(EXISTS_BY_APPLICATION_ID_QUERY, Integer.class)).thenReturn(integerQuery);
+            when(integerQuery.setParameter("applicationId", APPLICATION_ID)).thenReturn(integerQuery);
+            when(integerQuery.setMaxResults(1)).thenReturn(integerQuery);
+            when(integerQuery.uniqueResult()).thenReturn(null);
+
+            boolean actualResult = decisionDao.existsByApplicationId(APPLICATION_ID);
+
+            assertFalse(actualResult);
         }
     }
 }

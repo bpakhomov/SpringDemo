@@ -1,18 +1,26 @@
 package com.example.scoring_service.delegate;
 
+import com.example.scoring_service.dto.ScoringDecision;
+import com.example.scoring_service.enums.DecisionStatus;
 import com.example.scoring_service.service.DecisionService;
-import com.example.scoring_service.service.ScoringService;
 import org.camunda.bpm.engine.delegate.DelegateExecution;
 import org.camunda.bpm.engine.delegate.JavaDelegate;
 import org.springframework.stereotype.Component;
 
+import java.util.Map;
+
 @Component("saveDecisionDelegate")
 public class SaveDecisionDelegate implements JavaDelegate {
-    private static final String APPLICATION_ID_VARIABLE = "applicationId";
-    private static final String APPROVED_VARIABLE = "approved";
+
+    private static final String DECISION_STATUS_VARIABLE = "decisionStatus";
     private static final String REASON_VARIABLE = "reason";
-    private static final String INVALID_APPLICATION_ID_MESSAGE = "Missing or invalid applicationId";
-    private static final String INVALID_SCORING_RESULT_MESSAGE = "Missing or invalid scoring result";
+    private static final String APPROVED_ALIAS = "APPROVED";
+    private static final String INVALID_DECISION_STATUS_MESSAGE_PREFIX = "Unknown decisionStatus: ";
+    private static final Map<String, DecisionStatus> STATUS_BY_NAME = Map.of(
+            DecisionStatus.ACCEPTED.name(), DecisionStatus.ACCEPTED,
+            APPROVED_ALIAS, DecisionStatus.ACCEPTED,
+            DecisionStatus.DECLINED.name(), DecisionStatus.DECLINED
+    );
 
     private final DecisionService decisionService;
 
@@ -22,26 +30,18 @@ public class SaveDecisionDelegate implements JavaDelegate {
 
     @Override
     public void execute(DelegateExecution execution) {
-        ScoringService.ScoringResult scoringResult = extractScoringResult(execution);
-        int applicationId = extractApplicationId(execution);
-        decisionService.saveDecision(applicationId, scoringResult);
+        int applicationId = DelegateVariableReader.extractApplicationId(execution);
+        DecisionStatus status = parseDecisionStatus(execution);
+        String reason = DelegateVariableReader.extractOptionalString(execution, REASON_VARIABLE);
+        decisionService.saveDecision(new ScoringDecision(applicationId, status, reason));
     }
 
-    private ScoringService.ScoringResult extractScoringResult(DelegateExecution execution) {
-        Object approvedVariable = execution.getVariable(APPROVED_VARIABLE);
-        Object reasonVariable = execution.getVariable(REASON_VARIABLE);
-
-        if (approvedVariable instanceof Boolean approved && reasonVariable instanceof String reason) {
-            return new ScoringService.ScoringResult(approved, reason);
+    private DecisionStatus parseDecisionStatus(DelegateExecution execution) {
+        String rawStatus = DelegateVariableReader.extractRequiredString(execution, DECISION_STATUS_VARIABLE);
+        DecisionStatus status = STATUS_BY_NAME.get(rawStatus);
+        if (status == null) {
+            throw new IllegalStateException(INVALID_DECISION_STATUS_MESSAGE_PREFIX + rawStatus);
         }
-        throw new IllegalStateException(INVALID_SCORING_RESULT_MESSAGE);
-    }
-
-    private int extractApplicationId(DelegateExecution execution) {
-        Object value = execution.getVariable(APPLICATION_ID_VARIABLE);
-        if (value instanceof Number number) {
-            return number.intValue();
-        }
-        throw new IllegalStateException(INVALID_APPLICATION_ID_MESSAGE);
+        return status;
     }
 }

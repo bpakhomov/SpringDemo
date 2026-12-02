@@ -19,9 +19,4 @@ public class PhotoService {
         return photoDao.getPhotoById(photoId);
     }
 
-//    public void addPhoto(String objectKey, PhotoType type) {
-//        Photo photo = new Photo(objectKey, type);
-//        photoDao.addPhoto(photo);
-//    }
-
 }

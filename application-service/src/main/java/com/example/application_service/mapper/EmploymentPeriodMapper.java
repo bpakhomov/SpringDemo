@@ -13,6 +13,6 @@ public interface EmploymentPeriodMapper {
     EmploymentPeriodResponseDto toResponseDto(EmploymentPeriod employmentPeriod);
 
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "user", ignore = true) // Set manually via service
+    @Mapping(target = "user", ignore = true)
     EmploymentPeriod toEntityFromRequest(EmploymentPeriodRequestDto requestDto);
 }

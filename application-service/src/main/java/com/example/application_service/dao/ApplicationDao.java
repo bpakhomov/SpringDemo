@@ -11,12 +11,6 @@ import java.util.List;
 @Repository
 public class ApplicationDao extends BaseHibernateDao<Application, Integer> {
 
-    private static final String FIND_BY_USER_QUERY = "from Application where user.id=:userId";
-    private static final String FIND_BY_STATUS_QUERY = "from Application where status=:status";
-    private static final String FIND_ALL_QUERY = "from Application";
-    private static final String PARAMETER_USER_ID = "userId";
-    private static final String PARAMETER_STATUS = "status";
-
     @Autowired
     public ApplicationDao(SessionFactory sessionFactory) {
         super(sessionFactory, Application.class);
@@ -32,21 +26,21 @@ public class ApplicationDao extends BaseHibernateDao<Application, Integer> {
 
     public List<Application> getApplicationsByUser(int userId) {
         return currentSession()
-                .createQuery(FIND_BY_USER_QUERY, Application.class)
-                .setParameter(PARAMETER_USER_ID, userId)
+                .createQuery("from Application where user.id = :userId order by id asc", Application.class)
+                .setParameter("userId", userId)
                 .getResultList();
     }
 
     public List<Application> getAllAccepted() {
         return currentSession()
-                .createQuery(FIND_BY_STATUS_QUERY, Application.class)
-                .setParameter(PARAMETER_STATUS, ApplicationStatus.ACCEPTED)
+                .createQuery("from Application where status = :status order by id asc", Application.class)
+                .setParameter("status", ApplicationStatus.ACCEPTED)
                 .getResultList();
     }
 
     public List<Application> getAllApplications(int limit, int offset) {
         return currentSession()
-                .createQuery(FIND_ALL_QUERY, Application.class)
+                .createQuery("from Application order by id asc", Application.class)
                 .setFirstResult(offset)
                 .setMaxResults(limit)
                 .getResultList();

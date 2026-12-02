@@ -4,6 +4,7 @@ package com.example.application_service.entity;
 import com.example.application_service.enums.ApplicationStatus;
 import jakarta.persistence.*;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,6 +30,9 @@ public class Application {
 
     @Column(name = "term_days", nullable = false)
     private int termDays;
+
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private LocalDateTime createdAt = LocalDateTime.now();
 
     @Column(name = "photos")
     @OneToMany(mappedBy = "application", cascade = CascadeType.ALL)
@@ -105,6 +109,10 @@ public class Application {
 
     public void setStatus(ApplicationStatus status) {
         this.status = status;
+    }
+
+    public LocalDateTime getCreatedAt() {
+        return createdAt;
     }
 
 }

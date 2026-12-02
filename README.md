@@ -10,12 +10,12 @@
    * регистрация и управление пользователями, выдача JWT-токенов;
    * приём заявок на заём (`status = IN_PROGRESS`), прикрепление документов (MinIO / БД / локально);
    * запись заявки в общий Redis-кэш (`applications`) и запуск процесса скоринга в Camunda по REST API;
-   * схема БД накатывается через Liquibase ([init.postgresql.sql](application-service/src/main/resources/db/changelog/init.postgresql.sql)).
+   * схема БД накатывается через Liquibase ([master-changelog.xml](application-service/src/main/resources/db/changelog/master-changelog.xml)).
 2. **`scoring-service` (`:8081`)** — движок принятия решений со встроенной Camunda 7 (`camunda-bpm-spring-boot-starter-rest`):
    * чтение заявки из Redis-кэша (при промахе — из PostgreSQL с прогревом кэша);
-   * проверка правил скоринга: сумма `1000..30000`, срок `3..30` дней, возраст клиента `18..60` лет;
-   * сохранение факта решения в таблицу `decisions` (`ACCEPTED` / `DECLINED` с причиной), обновление статуса заявки в `applications` и сброс устаревшего ключа в Redis;
-   * периодический процесс `stuck-applications` (`R/PT10M` + Call Activity → `application-scoring`) — делегат выборки зависших заявок (`FindStuckApplicationsDelegate`) находится в разработке.
+   * проверка правил скоринга в BPMN-шлюзах: сумма `1000..30000`, срок `3..30` дней, возраст клиента `18..60` лет (при повторном запуске уже решённой заявки срабатывает шлюз `Gateway_CheckDecisionExists`);
+   * сохранение факта решения в таблицу `decisions` (`ACCEPTED` / `DECLINED` с причиной), обновление статуса заявки в `applications` и обновление записи в Redis-кэше (`@CachePut`);
+   * периодический процесс `stuck-applications` (`R/PT10M` + Call Activity → `application-scoring`) — `FindStuckApplicationsDelegate` выбирает заявки в статусе `IN_PROGRESS` старше заданного порога (`created_at`) без записи в `decisions` и отправляет их на скоринг.
 
 ## Стек технологий
 
@@ -32,30 +32,14 @@
 
 ## Предварительные требования
 
-* JDK 17 и Maven 3.8+ (или Docker)
-* PostgreSQL (по умолчанию ожидается на `127.0.0.1:5432`, база `bankdb`, пользователь `bank_user`, пароль `1234`)
+* JDK 17 и Maven 3.8+ (для локального запуска или тестов)
 * Docker и Docker Compose
-
-## Подготовка PostgreSQL
-
-Создайте чистую базу `bankdb` и пользователя `bank_user` (на PostgreSQL 15+ выдайте права на схему `public`):
-
-```sql
-CREATE USER bank_user WITH PASSWORD '1234';
-CREATE DATABASE bankdb OWNER bank_user;
-\c bankdb
-CREATE SCHEMA IF NOT EXISTS public AUTHORIZATION bank_user;
-GRANT ALL ON SCHEMA public TO bank_user;
-ALTER USER bank_user SET search_path TO public;
-```
-
-> При запуске сервисов в Docker хостовый PostgreSQL должен принимать подключения из Docker-сети (`host.docker.internal:5432`).
 
 ## Запуск
 
 ### Вариант 1: всё через Docker Compose
 
-В корне проекта описаны сервисы `redis` (`6379`), `minio` (`9000`/`9001`), `app` (`8080`) и `scoring` (`8081`):
+В корне проекта описаны сервисы `postgres` (`5433` на хосте → `5432` в контейнере, чтобы не конфликтовать с локальным PostgreSQL), `redis` (`6379`), `minio` (`9000`/`9001`), `app` (`8080`) и `scoring` (`8081`):
 
 ```bash
 docker compose up --build
@@ -65,20 +49,31 @@ docker compose up --build
 
 ### Вариант 2: инфраструктура в Docker, сервисы локально
 
-1. Поднимите Redis и MinIO:
+1. Поднимите PostgreSQL (будет доступен на порту `5433`), Redis и MinIO:
    ```bash
-   docker compose up -d redis minio
+   docker compose up -d postgres redis minio
    ```
 2. Первым запустите `application-service` (создаст таблицы БД):
    ```bash
    cd application-service
-   mvn spring-boot:run
+   DB_URL=jdbc:postgresql://127.0.0.1:5433/bankdb mvn spring-boot:run
    ```
 3. Вторым запустите `scoring-service`:
    ```bash
    cd scoring-service
-   mvn spring-boot:run
+   DB_URL=jdbc:postgresql://127.0.0.1:5433/bankdb mvn spring-boot:run
    ```
+
+При использовании внешнего локального PostgreSQL (вместо контейнера `postgres`) создайте базу `bankdb` и пользователя `bank_user`:
+
+```sql
+CREATE USER bank_user WITH PASSWORD '1234';
+CREATE DATABASE bankdb OWNER bank_user;
+\c bankdb
+CREATE SCHEMA IF NOT EXISTS public AUTHORIZATION bank_user;
+GRANT ALL ON SCHEMA public TO bank_user;
+ALTER USER bank_user SET search_path TO public;
+```
 
 При необходимости схему Liquibase можно прогнать вручную из `application-service`:
 

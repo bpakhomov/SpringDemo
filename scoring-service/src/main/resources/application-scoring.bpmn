@@ -1,113 +1,192 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_0hxt3tt" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.51.1" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
-  <bpmn:process id="application-scoring" isExecutable="true" camunda:historyTimeToLive="P30D">
-    <bpmn:serviceTask id="Activity_15exsyf" name="Check application" camunda:delegateExpression="${checkApplicationRulesDelegate}">
-      <bpmn:extensionElements />
-      <bpmn:incoming>Flow_10n80uu</bpmn:incoming>
-      <bpmn:outgoing>Flow_1pnaoz3</bpmn:outgoing>
-    </bpmn:serviceTask>
-    <bpmn:startEvent id="Event_1c894db">
-      <bpmn:outgoing>Flow_10n80uu</bpmn:outgoing>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:camunda="http://camunda.org/schema/1.0/bpmn" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:modeler="http://camunda.org/schema/modeler/1.0" id="Definitions_0hxt3tt" targetNamespace="http://bpmn.io/schema/bpmn" exporter="Camunda Modeler" exporterVersion="5.51.1" modeler:executionPlatform="Camunda Platform" modeler:executionPlatformVersion="7.24.0">
+  <bpmn:process id="application-scoring" name="Application Scoring" isExecutable="true" camunda:historyTimeToLive="P30D">
+    <bpmn:startEvent id="StartEvent_1" name="Start">
+      <bpmn:outgoing>Flow_StartToLoad</bpmn:outgoing>
     </bpmn:startEvent>
-    <bpmn:sequenceFlow id="Flow_10n80uu" sourceRef="Event_1c894db" targetRef="Activity_15exsyf" />
-    <bpmn:exclusiveGateway id="Gateway_19drukn" name="Is approved">
-      <bpmn:extensionElements />
-      <bpmn:incoming>Flow_1pnaoz3</bpmn:incoming>
-      <bpmn:outgoing>Flow_0wurqaw</bpmn:outgoing>
-      <bpmn:outgoing>Flow_14os5md</bpmn:outgoing>
-    </bpmn:exclusiveGateway>
-    <bpmn:sequenceFlow id="Flow_1pnaoz3" sourceRef="Activity_15exsyf" targetRef="Gateway_19drukn" />
-    <bpmn:sequenceFlow id="Flow_0wurqaw" name="not approved" sourceRef="Gateway_19drukn" targetRef="Activity_1612jfn">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${!approved}</bpmn:conditionExpression>
-    </bpmn:sequenceFlow>
-    <bpmn:sequenceFlow id="Flow_14os5md" name="approved" sourceRef="Gateway_19drukn" targetRef="Activity_1km1q3a">
-      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${approved}</bpmn:conditionExpression>
-    </bpmn:sequenceFlow>
-    <bpmn:serviceTask id="Activity_1km1q3a" name="Save approved" camunda:delegateExpression="${saveDecisionDelegate}">
-      <bpmn:extensionElements>
-        <camunda:inputOutput>
-          <camunda:inputParameter name="decisionStatus">APPROVED</camunda:inputParameter>
-        </camunda:inputOutput>
-      </bpmn:extensionElements>
-      <bpmn:incoming>Flow_14os5md</bpmn:incoming>
-      <bpmn:outgoing>Flow_0eb6heo</bpmn:outgoing>
+    <bpmn:serviceTask id="Activity_LoadApplication" name="Load application" camunda:delegateExpression="${loadApplicationDelegate}">
+      <bpmn:incoming>Flow_StartToLoad</bpmn:incoming>
+      <bpmn:outgoing>Flow_LoadToDecisionCheck</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:serviceTask id="Activity_1612jfn" name="Save declined" camunda:delegateExpression="${saveDecisionDelegate}">
+    <bpmn:exclusiveGateway id="Gateway_CheckDecisionExists" name="Already decided?" default="Flow_NotDecided">
+      <bpmn:incoming>Flow_LoadToDecisionCheck</bpmn:incoming>
+      <bpmn:outgoing>Flow_AlreadyDecided</bpmn:outgoing>
+      <bpmn:outgoing>Flow_NotDecided</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:endEvent id="EndEvent_AlreadyDecided" name="Already decided">
+      <bpmn:incoming>Flow_AlreadyDecided</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:exclusiveGateway id="Gateway_CheckAmount" name="Amount 1000..30000?" default="Flow_AmountDeclined">
+      <bpmn:incoming>Flow_NotDecided</bpmn:incoming>
+      <bpmn:outgoing>Flow_AmountApproved</bpmn:outgoing>
+      <bpmn:outgoing>Flow_AmountDeclined</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_CheckTerm" name="Term 3..30 days?" default="Flow_TermDeclined">
+      <bpmn:incoming>Flow_AmountApproved</bpmn:incoming>
+      <bpmn:outgoing>Flow_TermApproved</bpmn:outgoing>
+      <bpmn:outgoing>Flow_TermDeclined</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:exclusiveGateway id="Gateway_CheckAge" name="Age 18..60?" default="Flow_AgeDeclined">
+      <bpmn:incoming>Flow_TermApproved</bpmn:incoming>
+      <bpmn:outgoing>Flow_AgeApproved</bpmn:outgoing>
+      <bpmn:outgoing>Flow_AgeDeclined</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Activity_Decline" name="Save declined" camunda:delegateExpression="${saveDecisionDelegate}">
       <bpmn:extensionElements>
         <camunda:inputOutput>
           <camunda:inputParameter name="decisionStatus">DECLINED</camunda:inputParameter>
         </camunda:inputOutput>
       </bpmn:extensionElements>
-      <bpmn:incoming>Flow_0wurqaw</bpmn:incoming>
-      <bpmn:outgoing>Flow_012poge</bpmn:outgoing>
+      <bpmn:incoming>Flow_AmountDeclined</bpmn:incoming>
+      <bpmn:incoming>Flow_TermDeclined</bpmn:incoming>
+      <bpmn:incoming>Flow_AgeDeclined</bpmn:incoming>
+      <bpmn:outgoing>Flow_DeclineToEnd</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:endEvent id="Event_1rijt11">
-      <bpmn:incoming>Flow_0eb6heo</bpmn:incoming>
+    <bpmn:serviceTask id="Activity_Approve" name="Save approved" camunda:delegateExpression="${saveDecisionDelegate}">
+      <bpmn:extensionElements>
+        <camunda:inputOutput>
+          <camunda:inputParameter name="decisionStatus">ACCEPTED</camunda:inputParameter>
+          <camunda:inputParameter name="reason">${""}</camunda:inputParameter>
+        </camunda:inputOutput>
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_AgeApproved</bpmn:incoming>
+      <bpmn:outgoing>Flow_ApproveToEnd</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="EndEvent_Declined" name="Declined">
+      <bpmn:incoming>Flow_DeclineToEnd</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_0eb6heo" sourceRef="Activity_1km1q3a" targetRef="Event_1rijt11" />
-    <bpmn:endEvent id="Event_07h6npz">
-      <bpmn:incoming>Flow_012poge</bpmn:incoming>
+    <bpmn:endEvent id="EndEvent_Approved" name="Approved">
+      <bpmn:incoming>Flow_ApproveToEnd</bpmn:incoming>
     </bpmn:endEvent>
-    <bpmn:sequenceFlow id="Flow_012poge" sourceRef="Activity_1612jfn" targetRef="Event_07h6npz" />
+    <bpmn:sequenceFlow id="Flow_StartToLoad" sourceRef="StartEvent_1" targetRef="Activity_LoadApplication" />
+    <bpmn:sequenceFlow id="Flow_LoadToDecisionCheck" sourceRef="Activity_LoadApplication" targetRef="Gateway_CheckDecisionExists" />
+    <bpmn:sequenceFlow id="Flow_AlreadyDecided" name="Yes" sourceRef="Gateway_CheckDecisionExists" targetRef="EndEvent_AlreadyDecided">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${alreadyDecided}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_NotDecided" name="No" sourceRef="Gateway_CheckDecisionExists" targetRef="Gateway_CheckAmount" />
+    <bpmn:sequenceFlow id="Flow_AmountApproved" name="Yes" sourceRef="Gateway_CheckAmount" targetRef="Gateway_CheckTerm">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${amount &gt;= 1000 &amp;&amp; amount &lt;= 30000}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_AmountDeclined" name="No" sourceRef="Gateway_CheckAmount" targetRef="Activity_Decline">
+      <bpmn:extensionElements>
+        <camunda:executionListener event="take" expression="${execution.setVariable('reason', 'Incorrect amount')}" />
+      </bpmn:extensionElements>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_TermApproved" name="Yes" sourceRef="Gateway_CheckTerm" targetRef="Gateway_CheckAge">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${termDays &gt;= 3 &amp;&amp; termDays &lt;= 30}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_TermDeclined" name="No" sourceRef="Gateway_CheckTerm" targetRef="Activity_Decline">
+      <bpmn:extensionElements>
+        <camunda:executionListener event="take" expression="${execution.setVariable('reason', 'Incorrect term')}" />
+      </bpmn:extensionElements>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_AgeApproved" name="Yes" sourceRef="Gateway_CheckAge" targetRef="Activity_Approve">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${applicantAge &gt;= 18 &amp;&amp; applicantAge &lt;= 60}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_AgeDeclined" name="No" sourceRef="Gateway_CheckAge" targetRef="Activity_Decline">
+      <bpmn:extensionElements>
+        <camunda:executionListener event="take" expression="${execution.setVariable('reason', 'Unsuitable age')}" />
+      </bpmn:extensionElements>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_DeclineToEnd" sourceRef="Activity_Decline" targetRef="EndEvent_Declined" />
+    <bpmn:sequenceFlow id="Flow_ApproveToEnd" sourceRef="Activity_Approve" targetRef="EndEvent_Approved" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="BPMNDiagram_1">
     <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="application-scoring">
-      <bpmndi:BPMNShape id="Event_1c894db_di" bpmnElement="Event_1c894db" color:background-color="" color:border-color="">
-        <dc:Bounds x="152" y="102" width="36" height="36" />
+      <bpmndi:BPMNShape id="StartEvent_1_di" bpmnElement="StartEvent_1">
+        <dc:Bounds x="152" y="162" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_05nb5c2_di" bpmnElement="Activity_1612jfn" color:background-color="" color:border-color="">
-        <dc:Bounds x="690" y="80" width="100" height="80" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="Activity_LoadApplication_di" bpmnElement="Activity_LoadApplication">
+        <dc:Bounds x="240" y="140" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_15exsyf_di" bpmnElement="Activity_15exsyf" color:background-color="" color:border-color="">
-        <dc:Bounds x="320" y="80" width="100" height="80" />
-        <bpmndi:BPMNLabel />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Gateway_19drukn_di" bpmnElement="Gateway_19drukn" isMarkerVisible="true" color:background-color="" color:border-color="">
-        <dc:Bounds x="545" y="95" width="50" height="50" />
+      <bpmndi:BPMNShape id="Gateway_CheckDecisionExists_di" bpmnElement="Gateway_CheckDecisionExists" isMarkerVisible="true">
+        <dc:Bounds x="395" y="155" width="50" height="50" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="541" y="65" width="58" height="14" />
+          <dc:Bounds x="379" y="212" width="82" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Activity_0rgt267_di" bpmnElement="Activity_1km1q3a" color:background-color="" color:border-color="">
-        <dc:Bounds x="520" y="250" width="100" height="80" />
-        <bpmndi:BPMNLabel />
+      <bpmndi:BPMNShape id="EndEvent_AlreadyDecided_di" bpmnElement="EndEvent_AlreadyDecided">
+        <dc:Bounds x="402" y="52" width="36" height="36" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Event_07h6npz_di" bpmnElement="Event_07h6npz" color:background-color="" color:border-color="">
-        <dc:Bounds x="892" y="102" width="36" height="36" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Event_1rijt11_di" bpmnElement="Event_1rijt11" color:background-color="" color:border-color="">
-        <dc:Bounds x="702" y="272" width="36" height="36" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Flow_10n80uu_di" bpmnElement="Flow_10n80uu" color:border-color="">
-        <di:waypoint x="188" y="120" />
-        <di:waypoint x="320" y="120" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_1pnaoz3_di" bpmnElement="Flow_1pnaoz3" color:border-color="">
-        <di:waypoint x="420" y="120" />
-        <di:waypoint x="545" y="120" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_0wurqaw_di" bpmnElement="Flow_0wurqaw" color:border-color="">
-        <di:waypoint x="595" y="120" />
-        <di:waypoint x="690" y="120" />
-        <bpmndi:BPMNLabel color:color="rgb(207, 205, 205)">
-          <dc:Bounds x="610" y="102" width="65" height="14" />
+      <bpmndi:BPMNShape id="Gateway_CheckAmount_di" bpmnElement="Gateway_CheckAmount" isMarkerVisible="true">
+        <dc:Bounds x="525" y="155" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="507" y="120" width="86" height="27" />
         </bpmndi:BPMNLabel>
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_14os5md_di" bpmnElement="Flow_14os5md" color:border-color="">
-        <di:waypoint x="570" y="145" />
-        <di:waypoint x="570" y="250" />
-        <bpmndi:BPMNLabel color:color="rgb(207, 205, 205)">
-          <dc:Bounds x="563" y="194.5" width="46" height="14" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_CheckTerm_di" bpmnElement="Gateway_CheckTerm" isMarkerVisible="true">
+        <dc:Bounds x="675" y="155" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="658" y="125" width="84" height="14" />
         </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_CheckAge_di" bpmnElement="Gateway_CheckAge" isMarkerVisible="true">
+        <dc:Bounds x="825" y="155" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="820" y="125" width="60" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Decline_di" bpmnElement="Activity_Decline">
+        <dc:Bounds x="650" y="290" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_Approve_di" bpmnElement="Activity_Approve">
+        <dc:Bounds x="970" y="140" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Declined_di" bpmnElement="EndEvent_Declined">
+        <dc:Bounds x="682" y="422" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="EndEvent_Approved_di" bpmnElement="EndEvent_Approved">
+        <dc:Bounds x="1132" y="162" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_StartToLoad_di" bpmnElement="Flow_StartToLoad">
+        <di:waypoint x="188" y="180" />
+        <di:waypoint x="240" y="180" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_0eb6heo_di" bpmnElement="Flow_0eb6heo" color:border-color="">
-        <di:waypoint x="620" y="290" />
-        <di:waypoint x="702" y="290" />
+      <bpmndi:BPMNEdge id="Flow_LoadToDecisionCheck_di" bpmnElement="Flow_LoadToDecisionCheck">
+        <di:waypoint x="340" y="180" />
+        <di:waypoint x="395" y="180" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_012poge_di" bpmnElement="Flow_012poge" color:border-color="">
-        <di:waypoint x="790" y="120" />
-        <di:waypoint x="892" y="120" />
+      <bpmndi:BPMNEdge id="Flow_AlreadyDecided_di" bpmnElement="Flow_AlreadyDecided">
+        <di:waypoint x="420" y="155" />
+        <di:waypoint x="420" y="88" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_NotDecided_di" bpmnElement="Flow_NotDecided">
+        <di:waypoint x="445" y="180" />
+        <di:waypoint x="525" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AmountApproved_di" bpmnElement="Flow_AmountApproved">
+        <di:waypoint x="575" y="180" />
+        <di:waypoint x="675" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AmountDeclined_di" bpmnElement="Flow_AmountDeclined">
+        <di:waypoint x="550" y="205" />
+        <di:waypoint x="550" y="330" />
+        <di:waypoint x="650" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TermApproved_di" bpmnElement="Flow_TermApproved">
+        <di:waypoint x="725" y="180" />
+        <di:waypoint x="825" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_TermDeclined_di" bpmnElement="Flow_TermDeclined">
+        <di:waypoint x="700" y="205" />
+        <di:waypoint x="700" y="290" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AgeApproved_di" bpmnElement="Flow_AgeApproved">
+        <di:waypoint x="875" y="180" />
+        <di:waypoint x="970" y="180" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_AgeDeclined_di" bpmnElement="Flow_AgeDeclined">
+        <di:waypoint x="850" y="205" />
+        <di:waypoint x="850" y="330" />
+        <di:waypoint x="750" y="330" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_DeclineToEnd_di" bpmnElement="Flow_DeclineToEnd">
+        <di:waypoint x="700" y="370" />
+        <di:waypoint x="700" y="422" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_ApproveToEnd_di" bpmnElement="Flow_ApproveToEnd">
+        <di:waypoint x="1070" y="180" />
+        <di:waypoint x="1132" y="180" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

@@ -12,7 +12,7 @@
       <bpmn:incoming>Flow_0ymf1p9</bpmn:incoming>
       <bpmn:outgoing>Flow_0cfjct4</bpmn:outgoing>
     </bpmn:serviceTask>
-    <bpmn:exclusiveGateway id="Gateway_0dotrp9" name="Is empty">
+    <bpmn:exclusiveGateway id="Gateway_0dotrp9" name="Is empty" default="Flow_030p6qn">
       <bpmn:incoming>Flow_0cfjct4</bpmn:incoming>
       <bpmn:outgoing>Flow_1b4p8b8</bpmn:outgoing>
       <bpmn:outgoing>Flow_030p6qn</bpmn:outgoing>
@@ -25,7 +25,7 @@
       <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${empty applicationIds}</bpmn:conditionExpression>
     </bpmn:sequenceFlow>
     <bpmn:sequenceFlow id="Flow_030p6qn" name="No" sourceRef="Gateway_0dotrp9" targetRef="Activity_1tze3gx" />
-    <bpmn:callActivity id="Activity_1tze3gx" name="Scoring applications" calledElement="application-scoring">
+    <bpmn:callActivity id="Activity_1tze3gx" name="Scoring applications" calledElement="application-scoring" camunda:asyncBefore="true">
       <bpmn:extensionElements>
         <camunda:in source="applicationId" target="applicationId" />
       </bpmn:extensionElements>

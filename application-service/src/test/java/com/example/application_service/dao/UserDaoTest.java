@@ -1,10 +1,18 @@
 package com.example.application_service.dao;
 
+import com.example.application_service.dto.request.UserRequestDto;
 import com.example.application_service.entity.User;
 import com.example.application_service.service.RoleService;
+import jakarta.persistence.criteria.Predicate;
 import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.hibernate.query.Query;
+import org.hibernate.query.criteria.HibernateCriteriaBuilder;
+import org.hibernate.query.criteria.JpaCriteriaQuery;
+import org.hibernate.query.criteria.JpaOrder;
+import org.hibernate.query.criteria.JpaPath;
+import org.hibernate.query.criteria.JpaPredicate;
+import org.hibernate.query.criteria.JpaRoot;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -26,6 +34,8 @@ import static org.mockito.Mockito.when;
 class UserDaoTest {
 
     private static final int USER_ID = 1;
+    private static final int PAGE_LIMIT = 20;
+    private static final int PAGE_OFFSET = 5;
     private static final String SELECT_ALL_QUERY = "from User";
 
     @Mock
@@ -39,6 +49,24 @@ class UserDaoTest {
 
     @Mock
     private Query<User> query;
+
+    @Mock
+    private HibernateCriteriaBuilder criteriaBuilder;
+
+    @Mock
+    private JpaCriteriaQuery<User> criteriaQuery;
+
+    @Mock
+    private JpaRoot<User> root;
+
+    @Mock
+    private JpaPath<Object> idPath;
+
+    @Mock
+    private JpaOrder idOrder;
+
+    @Mock
+    private JpaPredicate combinedPredicate;
 
     private UserDao userDao;
 
@@ -134,6 +162,60 @@ class UserDaoTest {
             userDao.deleteById(USER_ID);
 
             verify(session, never()).remove(any());
+        }
+    }
+
+    @Nested
+    class GetUserByFiltersTests {
+
+        @Test
+        void shouldReturnPagedUsersOrderedById() {
+            User user = new User();
+            stubCriteriaQuery(List.of(user));
+
+            List<User> actualUsers = userDao.getUserByFilters(new UserRequestDto(), PAGE_LIMIT, PAGE_OFFSET);
+
+            assertEquals(List.of(user), actualUsers);
+        }
+
+        @Test
+        void shouldOrderUsersByIdAscending() {
+            stubCriteriaQuery(List.of());
+
+            userDao.getUserByFilters(new UserRequestDto(), PAGE_LIMIT, PAGE_OFFSET);
+
+            verify(criteriaQuery).orderBy(idOrder);
+        }
+
+        @Test
+        void shouldApplyOffset() {
+            stubCriteriaQuery(List.of());
+
+            userDao.getUserByFilters(new UserRequestDto(), PAGE_LIMIT, PAGE_OFFSET);
+
+            verify(query).setFirstResult(PAGE_OFFSET);
+        }
+
+        @Test
+        void shouldApplyLimit() {
+            stubCriteriaQuery(List.of());
+
+            userDao.getUserByFilters(new UserRequestDto(), PAGE_LIMIT, PAGE_OFFSET);
+
+            verify(query).setMaxResults(PAGE_LIMIT);
+        }
+
+        private void stubCriteriaQuery(List<User> users) {
+            when(session.getCriteriaBuilder()).thenReturn(criteriaBuilder);
+            when(criteriaBuilder.createQuery(User.class)).thenReturn(criteriaQuery);
+            when(criteriaQuery.from(User.class)).thenReturn(root);
+            when(criteriaBuilder.and(any(Predicate[].class))).thenReturn(combinedPredicate);
+            when(root.get("id")).thenReturn(idPath);
+            when(criteriaBuilder.asc(idPath)).thenReturn(idOrder);
+            when(session.createQuery(criteriaQuery)).thenReturn(query);
+            when(query.setFirstResult(PAGE_OFFSET)).thenReturn(query);
+            when(query.setMaxResults(PAGE_LIMIT)).thenReturn(query);
+            when(query.getResultList()).thenReturn(users);
         }
     }
 }

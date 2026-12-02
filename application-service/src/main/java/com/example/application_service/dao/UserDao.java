@@ -73,6 +73,7 @@ public class UserDao extends BaseHibernateDao<User, Integer> {
         FilterContext context = new FilterContext(criteriaBuilder, root, new ArrayList<>());
         collectFilterPredicates(context, filter);
         criteriaQuery.where(criteriaBuilder.and(context.predicates().toArray(Predicate[]::new)));
+        criteriaQuery.orderBy(criteriaBuilder.asc(root.get("id")));
 
         return session.createQuery(criteriaQuery)
                 .setFirstResult(offset)

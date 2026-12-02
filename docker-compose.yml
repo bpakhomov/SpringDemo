@@ -1,4 +1,22 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bankdb
+      POSTGRES_USER: bank_user
+      POSTGRES_PASSWORD: 1234
+      TZ: UTC
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bank_user -d bankdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
   redis:
     image: redis:7.2-alpine
     container_name: auth-redis
@@ -25,30 +43,36 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - DB_URL=jdbc:postgresql://host.docker.internal:5432/bankdb
+      - DB_URL=jdbc:postgresql://postgres:5432/bankdb
       - MINIO_URL=http://minio:9000
       - SPRING_DATA_REDIS_HOST=redis
       - CAMUNDA_BASE_URL=http://scoring:8081/engine-rest
     depends_on:
-      - minio
-      - redis
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      redis:
+        condition: service_started
+    restart: on-failure:5
 
   scoring:
     build: ./scoring-service
     ports:
       - "8081:8081"
     environment:
-      - DB_URL=jdbc:postgresql://host.docker.internal:5432/bankdb
+      - DB_URL=jdbc:postgresql://postgres:5432/bankdb
       - SPRING_DATA_REDIS_HOST=redis
     depends_on:
-      - redis
-      - app
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      app:
+        condition: service_started
     restart: on-failure:5
 
 volumes:
+  postgres_data:
   minio_data:
   redis_data:
